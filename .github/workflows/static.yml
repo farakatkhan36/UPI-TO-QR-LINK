@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon UPI Payment Generator</title>
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-green: #00ff88;
+            --dark-green: #00b359;
+            --bg-black: #121212;
+            --card-bg: #1e1e1e;
+            --text-white: #ffffff;
+            --text-gray: #b0b3b8;
+            --border-color: #333333;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+        body {
+            background-color: var(--bg-black);
+            color: var(--text-white);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+        }
+
+        /* --- Telegram Help Button --- */
+        .telegram-fab {
+            position: absolute;
+            top: 20px; right: 20px;
+            background: #229ED9;
+            width: 45px; height: 45px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: white; text-decoration: none;
+            box-shadow: 0 4px 15px rgba(34, 158, 217, 0.4);
+            transition: transform 0.2s;
+            z-index: 999;
+        }
+        .telegram-fab:hover { transform: scale(1.1); }
+        .telegram-fab i { font-size: 22px; }
+
+        /* --- Main Card --- */
+        .container {
+            width: 100%;
+            max-width: 400px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 30px 25px;
+            box-shadow: 0 0 35px rgba(0, 255, 136, 0.08);
+            position: relative;
+        }
+
+        /* Green Glow Line at Top */
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 3px;
+            background: linear-gradient(90deg, transparent, var(--primary-green), transparent);
+        }
+
+        h2 { text-align: center; color: var(--text-white); margin-bottom: 2px; font-weight: 700; letter-spacing: 0.5px; }
+        .subtitle { text-align: center; color: var(--primary-green); font-size: 0.8rem; margin-bottom: 25px; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; }
+
+        /* --- Input Styles --- */
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; color: var(--text-gray); font-size: 0.75rem; margin-bottom: 5px; font-weight: 500; }
+        
+        .custom-input {
+            width: 100%; padding: 12px;
+            background: #2a2a2a; border: 1px solid #333;
+            border-radius: 10px; color: white;
+            outline: none; transition: 0.3s;
+            font-size: 0.95rem;
+        }
+        .custom-input:focus { border-color: var(--primary-green); box-shadow: 0 0 5px rgba(0,255,136,0.2); }
+
+        /* --- App Selector --- */
+        .app-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 10px; margin-top: 20px; margin-bottom: 20px;
+        }
+        .app-option { position: relative; cursor: pointer; }
+        .app-option input { position: absolute; opacity: 0; width: 0; height: 0; }
+        
+        .app-box {
+            background: #2a2a2a; border: 1px solid #333;
+            border-radius: 10px; padding: 12px 5px;
+            display: flex; flex-direction: column;
+            align-items: center; transition: all 0.2s;
+            color: #888;
+        }
+        .app-box i { font-size: 18px; margin-bottom: 5px; }
+        .app-box span { font-size: 0.7rem; font-weight: 500; }
+
+        /* Selected State */
+        .app-option input:checked + .app-box {
+            background: rgba(0, 255, 136, 0.1);
+            border-color: var(--primary-green);
+            color: var(--primary-green);
+            box-shadow: 0 0 10px rgba(0,255,136,0.1);
+        }
+
+        .btn-action {
+            width: 100%;
+            background: var(--primary-green);
+            color: #000; font-weight: 700;
+            padding: 15px; border: none; border-radius: 10px;
+            cursor: pointer; font-size: 1rem;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            margin-top: 10px; transition: transform 0.2s;
+        }
+        .btn-action:hover { background: var(--dark-green); transform: translateY(-2px); }
+
+        /* --- Result Screen --- */
+        #result-screen { display: none; text-align: center; }
+
+        .timer-display {
+            display: inline-block;
+            color: #ff5555; border: 1px solid #ff5555;
+            padding: 5px 12px; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .qr-frame {
+            background: white; padding: 12px;
+            border-radius: 12px; display: inline-block;
+            margin-bottom: 15px;
+        }
+
+        /* Generated Link Display Box */
+        .generated-link-box {
+            background: #252525;
+            border: 1px solid #444;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: left;
+        }
+        
+        .generated-link-box label {
+            font-size: 0.7rem; color: #888; display: block; margin-bottom: 4px;
+        }
+        
+        .link-text-viewer {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--primary-green);
+            font-family: monospace;
+            font-size: 0.8rem;
+            resize: none;
+            outline: none;
+            word-break: break-all;
+            height: 40px;
+        }
+
+        /* Buttons */
+        .btn-copy {
+            width: 100%;
+            background: white; color: black;
+            font-weight: 700; padding: 14px;
+            border: none; border-radius: 10px;
+            cursor: pointer; font-size: 0.95rem;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .btn-copy:active { transform: scale(0.95); }
+
+        .btn-back {
+            background: transparent;
+            border: 1px solid #555;
+            color: #888;
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .btn-back:hover { border-color: white; color: white; }
+
+        /* Specific Icon Colors in Selector */
+        .fa-google { color: inherit; } 
+    </style>
+</head>
+<body>
+
+    <a href="https://t.me/EARNEASY_2025" target="_blank" class="telegram-fab" title="Help">
+        <i class="fab fa-telegram-plane"></i>
+    </a>
+
+    <div class="container">
+        
+        <!-- STEP 1: CREATE -->
+        <div id="input-screen">
+            <h2>UPI Generator</h2>
+            <p class="subtitle">Secure Payment Link</p>
+
+            <div class="input-group">
+                <label>ENTER UPI ID</label>
+                <input type="text" id="upiId" class="custom-input" placeholder="e.g. name@okhdfcbank" autocomplete="off">
+            </div>
+
+            <div class="input-group">
+                <label>ENTER AMOUNT (₹)</label>
+                <input type="number" id="amount" class="custom-input" placeholder="e.g. 1500">
+            </div>
+
+            <div class="input-group">
+                <label>ENTER NOTE</label>
+                <input type="text" id="note" class="custom-input" placeholder="Payment Reason">
+            </div>
+
+            <div class="input-group" style="margin-bottom:0;">
+                <label>SELECT TARGET APP</label>
+            </div>
+
+            <div class="app-grid">
+                <!-- PhonePe -->
+                <label class="app-option">
+                    <input type="radio" name="app" value="phonepe" checked>
+                    <div class="app-box">
+                        <i class="fas fa-mobile-alt"></i> <span>PhonePe</span>
+                    </div>
+                </label>
+                <!-- Paytm -->
+                <label class="app-option">
+                    <input type="radio" name="app" value="paytm">
+                    <div class="app-box">
+                        <i class="fas fa-wallet"></i> <span>Paytm</span>
+                    </div>
+                </label>
+                <!-- Google Pay -->
+                <label class="app-option">
+                    <input type="radio" name="app" value="gpay">
+                    <div class="app-box">
+                        <i class="fab fa-google"></i> <span>GPay</span>
+                    </div>
+                </label>
+                <!-- Mobikwik -->
+                <label class="app-option">
+                    <input type="radio" name="app" value="mobikwik">
+                    <div class="app-box">
+                        <i class="fas fa-wallet"></i> <span>Mobi</span>
+                    </div>
+                </label>
+                <!-- Super Money -->
+                <label class="app-option">
+                    <input type="radio" name="app" value="supermoney">
+                    <div class="app-box">
+                        <i class="fas fa-bolt"></i> <span>Super</span>
+                    </div>
+                </label>
+                <!-- FamPay -->
+                <label class="app-option">
+                    <input type="radio" name="app" value="fampay">
+                    <div class="app-box">
+                        <i class="fas fa-rupee-sign"></i> <span>FamPay</span>
+                    </div>
+                </label>
+            </div>
+
+            <button class="btn-action" onclick="createLink()">
+                GENERATE LINK <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+
+
+        <!-- STEP 2: RESULT & QR -->
+        <div id="result-screen">
+            <div class="timer-display">
+                <i class="fas fa-clock"></i> Expires in: <span id="timer-val">01:00</span>
+            </div>
+
+            <h3 style="color:white; margin-bottom:5px;" id="disp-amt">₹0</h3>
+            
+            <div class="qr-frame">
+                <div id="qrcode"></div>
+            </div>
+
+            <!-- Visible Payment Link -->
+            <div class="generated-link-box">
+                <label>GENERATED LINK:</label>
+                <!-- Readonly input for copying and viewing -->
+                <input type="text" id="final-link-input" class="link-text-viewer" readonly>
+            </div>
+
+            <!-- Copy Button -->
+            <button class="btn-copy" id="btnCopy" onclick="performCopy()">
+                <i class="fas fa-copy"></i> COPY LINK
+            </button>
+
+            <!-- Back Button -->
+            <button class="btn-back" onclick="goBackToEdit()">
+                <i class="fas fa-undo"></i> Go Back / Edit
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        let countdown;
+        const DEFAULT_TIME = 60; // 60 seconds
+
+        function createLink() {
+            // 1. Get Values
+            const upiId = document.getElementById('upiId').value.trim();
+            const amount = document.getElementById('amount').value.trim();
+            const note = document.getElementById('note').value.trim();
+            const appType = document.querySelector('input[name="app"]:checked').value;
+
+            // 2. Validate
+            if (!upiId || !amount) {
+                alert("Please fill in UPI ID and Amount!");
+                return;
+            }
+            if (!upiId.includes('@')) {
+                alert("Invalid UPI ID. Must include '@'.");
+                return;
+            }
+
+            // 3. Construct Link
+            // Base Standard: upi://pay?pa=ID&pn=Name&am=AMT&tn=Note&cu=INR
+            let baseUrl = `upi://pay?pa=${upiId}&pn=Merchant&am=${amount}&cu=INR`;
+            if (note) baseUrl += `&tn=${encodeURIComponent(note)}`;
+
+            // Apply Scheme Logic
+            let finalLink = baseUrl;
+
+            switch(appType) {
+                case 'phonepe':
+                    finalLink = baseUrl.replace("upi://", "phonepe://");
+                    break;
+                case 'paytm':
+                    finalLink = baseUrl.replace("upi://", "paytmmp://");
+                    break;
+                case 'gpay':
+                    finalLink = baseUrl.replace("upi://", "tez://upi/");
+                    break;
+                default:
+                    // Mobikwik, FamPay, SuperMoney usually rely on standard intent "upi://"
+                    finalLink = baseUrl;
+                    break;
+            }
+
+            // 4. Update UI
+            document.getElementById('disp-amt').innerText = "₹" + amount;
+            document.getElementById('final-link-input').value = finalLink; // Display link text
+
+            // 5. Generate QR
+            const qrBox = document.getElementById('qrcode');
+            qrBox.innerHTML = "";
+            new QRCode(qrBox, {
+                text: finalLink,
+                width: 150,
+                height: 150,
+                colorDark : "#000000",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.M
+            });
+
+            // 6. Switch Screen
+            document.getElementById('input-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+
+            // 7. Start Timer
+            startTimer(DEFAULT_TIME);
+        }
+
+        // --- BACK BUTTON LOGIC (Fixed) ---
+        function goBackToEdit() {
+            // Stop the reload timer
+            clearInterval(countdown);
+            // Just switch display back to inputs
+            document.getElementById('result-screen').style.display = 'none';
+            document.getElementById('input-screen').style.display = 'block';
+        }
+
+        // --- COPY BUTTON LOGIC (Fixed for compatibility) ---
+        function performCopy() {
+            const inputElement = document.getElementById('final-link-input');
+            const copyBtn = document.getElementById('btnCopy');
+
+            // Select the text
+            inputElement.select();
+            inputElement.setSelectionRange(0, 99999); // For mobile
+
+            try {
+                // Try modern API first
+                navigator.clipboard.writeText(inputElement.value).then(() => {
+                    showCopiedFeedback(copyBtn);
+                }).catch(() => {
+                    // Fallback to older execCommand if API fails
+                    document.execCommand('copy');
+                    showCopiedFeedback(copyBtn);
+                });
+            } catch (err) {
+                // Absolute fallback
+                document.execCommand('copy');
+                showCopiedFeedback(copyBtn);
+            }
+        }
+
+        function showCopiedFeedback(btn) {
+            const originalContent = btn.innerHTML;
+            btn.style.background = "#00ff88"; // Flash Green
+            btn.innerHTML = `<i class="fas fa-check"></i> COPIED!`;
+            
+            setTimeout(() => {
+                btn.style.background = "white";
+                btn.innerHTML = originalContent;
+            }, 2000);
+        }
+
+        function startTimer(duration) {
+            let timer = duration;
+            const display = document.getElementById('timer-val');
+
+            clearInterval(countdown); // clear existing if any
+
+            countdown = setInterval(() => {
+                let minutes = parseInt(timer / 60, 10);
+                let seconds = parseInt(timer % 60, 10);
+
+                minutes = minutes < 10 ? "0" + minutes : minutes;
+                seconds = seconds < 10 ? "0" + seconds : seconds;
+
+                display.textContent = minutes + ":" + seconds;
+
+                if (--timer < 0) {
+                    clearInterval(countdown);
+                    // Timer Ends: FULL RELOAD (Back to initial clean state)
+                    window.location.reload(); 
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
